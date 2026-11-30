@@ -1,8 +1,12 @@
 #ifndef PHARE_TEST_DIAGNOSTIC_INCLUDE_HPP
 #define PHARE_TEST_DIAGNOSTIC_INCLUDE_HPP
 
-// per_test.hpp brings in simulator.hpp -> diagnostics.hpp, which defines the
-// PHARE_DIAG_DOUBLES default that h5writer.hpp requires: keep it first.
+// tests write diagnostics as doubles, unless the CLI says otherwise (diagnostics.hpp
+// defaults to floats for normal modules)
+#if !defined(PHARE_DIAG_DOUBLES)
+#define PHARE_DIAG_DOUBLES true
+#endif
+
 #include "tests/simulator/per_test.hpp"
 
 #include "diagnostic/detail/h5writer.hpp"
