@@ -8,7 +8,7 @@
 #include "amr/wrappers/hierarchy.hpp"
 #include "phare_solver.hpp"
 
-#include "simulator/simulator.hpp"
+#include "simulator/simulator_decl.hpp"
 
 #include "python3/patch_data.hpp"
 #include "python3/patch_level.hpp"

@@ -8,8 +8,6 @@
 #include "amr/messengers/hybrid_messenger.hpp"
 #include "amr/messengers/hybrid_messenger_strategy.hpp"
 #include "amr/messengers/messenger.hpp"
-#include "amr/messengers/mhd_hybrid_messenger_strategy.hpp"
-#include "amr/messengers/mhd_messenger.hpp"
 #include "amr/messengers/refinement_config.hpp"
 
 #include <algorithm>
@@ -22,6 +20,12 @@
 
 namespace PHARE::amr
 {
+// only named here: their definitions are needed where create() is instantiated
+template<typename MHDModel, typename HybridModel>
+class MHDHybridMessengerStrategy;
+template<typename MHDModel>
+class MHDMessenger;
+
 struct MessengerDescriptor
 {
     std::string coarseModel;

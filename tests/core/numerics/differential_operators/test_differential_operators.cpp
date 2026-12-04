@@ -32,17 +32,11 @@ constexpr SimOpts mhdOpts(std::size_t dim, MHDOpts::ReconstructionType reconstru
 {
     return SimOpts{dim,
                    0,
-                   0,
-                   reconstruction,
-                   MHDOpts::SlopeLimiterType::None,
-                   MHDOpts::RiemannSolverType::Rusanov};
+                   MHDOpts::field_ghost_width(reconstruction)};
 }
 
 constexpr auto Constant = MHDOpts::ReconstructionType::Constant;
 constexpr auto WENOZ    = MHDOpts::ReconstructionType::WENOZ;
-
-static_assert(mhdOpts(1, Constant).mhd_axes_consistent());
-static_assert(mhdOpts(1, WENOZ).mhd_axes_consistent());
 
 
 template<std::size_t dim, std::size_t interp>

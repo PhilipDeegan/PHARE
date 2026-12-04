@@ -270,9 +270,7 @@ TEST(RecenteringStencil, ProjectAcceptsAnExpression)
 constexpr PHARE::SimOpts mhdOpts2D{
     .dimension           = 2,
     .interp_order        = 1,
-    .reconstruction_type = PHARE::MHDOpts::ReconstructionType::Constant,
-    .slope_limiter_type  = PHARE::MHDOpts::SlopeLimiterType::None,
-    .riemann_solver_type = PHARE::MHDOpts::RiemannSolverType::Rusanov};
+    .mhd_ghost_width = PHARE::MHDOpts::field_ghost_width(PHARE::MHDOpts::ReconstructionType::Constant)};
 using MHDLayout2D = PHARE_Types<mhdOpts2D>::MHD::GridLayout_t;
 using MHDGrid2D   = Grid<NdArrayVector<2>, MHDQuantity::Scalar>;
 

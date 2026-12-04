@@ -38,19 +38,14 @@ TEST(GridLayoutIntegration, UsesGhostWidthOrder3)
 
 // MHD ghost width tests - varying by reconstruction stencil
 
-// MHD-only options: interp_order 0 leaves hybrid off, the four MHD axes are all on so
-// SimOpts::mhd_axes_consistent() holds. Only reconstruction_type feeds the ghost width.
+// MHD-only options: interp_order 0 leaves hybrid off. Only the reconstruction's ghost width
+// is part of SimOpts, the rest of the MHD solver is chosen at run time.
 constexpr SimOpts mhdOpts(MHDOpts::ReconstructionType reconstruction)
 {
     return SimOpts{1,
                    0,
-                   0,
-                   reconstruction,
-                   MHDOpts::SlopeLimiterType::None,
-                   MHDOpts::RiemannSolverType::Rusanov};
+                   MHDOpts::field_ghost_width(reconstruction)};
 }
-
-static_assert(mhdOpts(MHDOpts::ReconstructionType::Constant).mhd_axes_consistent());
 static_assert(!mhdOpts(MHDOpts::ReconstructionType::Constant).hybrid_enabled);
 
 TEST(GridLayoutIntegration, MHDConstantReconstruction)

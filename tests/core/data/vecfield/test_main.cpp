@@ -296,9 +296,7 @@ namespace
 constexpr PHARE::SimOpts mhd_opts{
     .dimension           = 2,
     .interp_order        = 1,
-    .reconstruction_type = PHARE::MHDOpts::ReconstructionType::Constant,
-    .slope_limiter_type  = PHARE::MHDOpts::SlopeLimiterType::None,
-    .riemann_solver_type = PHARE::MHDOpts::RiemannSolverType::Rusanov};
+    .mhd_ghost_width = PHARE::MHDOpts::field_ghost_width(PHARE::MHDOpts::ReconstructionType::Constant)};
 
 using MHDGridLayout_t = PHARE_Types<mhd_opts>::MHD::GridLayout_t;
 } // namespace

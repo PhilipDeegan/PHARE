@@ -66,7 +66,7 @@ namespace amr
     /** \brief An HybridMessenger is the specialization of a HybridMessengerStrategy for hybrid
      * to hybrid data communications.
      */
-    template<typename HybridModel, typename RefinementParams>
+    template<typename HybridModel>
     class HybridHybridMessengerStrategy : public HybridMessengerStrategy<HybridModel>
     {
         using amr_types     = HybridModel::amr_types;
@@ -90,10 +90,6 @@ namespace amr
 
         static constexpr std::size_t dimension   = GridLayoutT::dimension;
         static constexpr std::size_t interpOrder = GridLayoutT::options.interp_order;
-
-        using InteriorParticleRefineOp = RefinementParams::InteriorParticleRefineOp;
-        using CoarseToFineRefineOpOld  = RefinementParams::CoarseToFineRefineOpOld;
-        using CoarseToFineRefineOpNew  = RefinementParams::CoarseToFineRefineOpNew;
 
         using FieldTimeInterp = FieldLinearTimeInterpolate<GridLayoutT, GridT>;
 
@@ -129,6 +125,7 @@ namespace amr
             , firstLevel_{firstLevel}
         {
             makeRefineOperators_(refinementConfig);
+            makeParticleRefineOperators_(refinementConfig);
 
             resourcesManager_->registerResources(Bold_);
             resourcesManager_->registerResources(Eold_);
@@ -795,6 +792,19 @@ namespace amr
         // kernels are built from the configured order; B uses the stage-1 magnetic kernel (fills
         // every fine face; the magnetic patch strategy runs the stage-2 divB touch-up afterward).
         // Particle refine operators (interior / level-ghost) are NOT touched.
+        // the refined particle count is chosen at run time, the operators for it come from the
+        //  simulator, see Simulator::particle_refine_ops
+        void makeParticleRefineOperators_(RefinementConfig const& config)
+        {
+            if (!config.makeParticleRefineOps)
+                throw std::runtime_error(
+                    "HybridHybridMessengerStrategy: no particle refine operators given");
+            auto ops                  = config.makeParticleRefineOps();
+            interiorParticleRefineOp_ = std::move(ops.interior);
+            levelGhostParticlesOldOp_ = std::move(ops.levelGhostOld);
+            levelGhostParticlesNewOp_ = std::move(ops.levelGhostNew);
+        }
+
         void makeRefineOperators_(RefinementConfig const& config)
         {
             auto fieldKernel = [&] {
@@ -1129,7 +1139,7 @@ namespace amr
 
         using RefOp_ptr = std::shared_ptr<RefineOperator>;
 
-        RefOp_ptr interiorParticleRefineOp_{std::make_shared<InteriorParticleRefineOp>()};
+        RefOp_ptr interiorParticleRefineOp_;
 
         //! store communicators for coarse to fine particles old
         // pools of refiners to fill level ghost particles, old and new ones
@@ -1137,8 +1147,8 @@ namespace amr
         static auto constexpr LGRefT = RefinerType::LevelBorderParticles;
         RefinerPool<rm_t, LGRefT> lvlGhostPartOldRefiners_{resourcesManager_};
         RefinerPool<rm_t, LGRefT> lvlGhostPartNewRefiners_{resourcesManager_};
-        RefOp_ptr levelGhostParticlesOldOp_{std::make_shared<CoarseToFineRefineOpOld>()};
-        RefOp_ptr levelGhostParticlesNewOp_{std::make_shared<CoarseToFineRefineOpNew>()};
+        RefOp_ptr levelGhostParticlesOldOp_;
+        RefOp_ptr levelGhostParticlesNewOp_;
 
         // per level and patch, the level ghost particles the patch deposits
         std::map<int, std::map<SAMRAI::hier::GlobalId,

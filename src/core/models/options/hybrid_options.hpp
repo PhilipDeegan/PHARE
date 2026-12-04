@@ -6,10 +6,21 @@
 #include "core/models/quantities/hybrid_quantities.hpp"
 
 #include <array>
+#include <cstddef>
 
 
 namespace PHARE
 {
+
+// all a hybrid field layout depends on
+//  any type with these members works as the key, a reduced key lets every simulator of the
+//  same dimension and interpolation order share the layout types whatever the rest of its options
+struct HybridLayoutKey
+{
+    std::size_t dimension    = 1;
+    std::size_t interp_order = 1;
+};
+
 
 template<auto opts>
 struct HybridFieldOptions

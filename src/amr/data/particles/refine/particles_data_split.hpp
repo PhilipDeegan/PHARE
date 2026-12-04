@@ -8,6 +8,7 @@
 #include "phare_mpi.hpp" // IWYU pragma: keep
 
 #include "amr/amr_constants.hpp"
+#include "amr/messengers/refinement_config.hpp"
 #include "amr/data/particles/particles_data.hpp"
 #include "amr/data/particles/refine/split.hpp" // IWYU pragma: keep
 #include "amr/data/particles/refine/splitter.hpp"
@@ -304,19 +305,15 @@ namespace amr
 namespace PHARE::amr
 {
 template<typename ParticleArray, typename Splitter>
-struct RefinementParams
+ParticleRefineOps makeParticleRefineOps()
 {
-    using InteriorParticleRefineOp
-        = ParticlesRefineOperator<ParticleArray, ParticlesDataSplitType::interior, Splitter>;
-
-    using CoarseToFineRefineOpOld
-        = ParticlesRefineOperator<ParticleArray, ParticlesDataSplitType::coarseBoundaryOld,
-                                  Splitter>;
-
-    using CoarseToFineRefineOpNew
-        = ParticlesRefineOperator<ParticleArray, ParticlesDataSplitType::coarseBoundaryNew,
-                                  Splitter>;
-};
+    using enum ParticlesDataSplitType;
+    return {
+        std::make_shared<ParticlesRefineOperator<ParticleArray, interior, Splitter>>(),
+        std::make_shared<ParticlesRefineOperator<ParticleArray, coarseBoundaryOld, Splitter>>(),
+        std::make_shared<ParticlesRefineOperator<ParticleArray, coarseBoundaryNew, Splitter>>(),
+    };
+}
 
 } // namespace PHARE::amr
 

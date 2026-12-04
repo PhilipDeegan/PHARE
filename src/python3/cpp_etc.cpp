@@ -249,6 +249,25 @@ PYBIND11_MODULE(cpp_etc, m)
         .value("tvdrk3", MHDOpts::TimeIntegratorType::TVDRK3)
         .value("ssprk4_5", MHDOpts::TimeIntegratorType::SSPRK4_5);
 
+    // the MHD solver is chosen at run time among those built in the module,
+    //  see simulator/simulator_mhd_solvers.hpp
+    py::enum_<MHDOpts::ReconstructionType>(m, "ReconstructionType")
+        .value("constant", MHDOpts::ReconstructionType::Constant)
+        .value("linear", MHDOpts::ReconstructionType::Linear)
+        .value("weno3", MHDOpts::ReconstructionType::WENO3)
+        .value("wenoz", MHDOpts::ReconstructionType::WENOZ)
+        .value("mp5", MHDOpts::ReconstructionType::MP5);
+
+    py::enum_<MHDOpts::SlopeLimiterType>(m, "SlopeLimiterType")
+        .value("none", MHDOpts::SlopeLimiterType::None)
+        .value("vanleer", MHDOpts::SlopeLimiterType::VanLeer)
+        .value("minmod", MHDOpts::SlopeLimiterType::MinMod);
+
+    py::enum_<MHDOpts::RiemannSolverType>(m, "RiemannSolverType")
+        .value("rusanov", MHDOpts::RiemannSolverType::Rusanov)
+        .value("hll", MHDOpts::RiemannSolverType::HLL)
+        .value("hlld", MHDOpts::RiemannSolverType::HLLD);
+
     py::enum_<core::HyperMode>(m, "HyperMode")
         .value("constant", core::HyperMode::constant)
         .value("spatial", core::HyperMode::spatial);

@@ -5,27 +5,37 @@
 #include "core/utilities/constants.hpp"
 #include "phare_core.hpp"
 
-#include "amr/data/particles/refine/particles_data_split.hpp"
-#include "amr/data/particles/refine/splitter.hpp"
-#include "amr/level_initializer/hybrid_level_initializer.hpp"
 #include "amr/level_initializer/level_initializer_factory.hpp"
-#include "amr/level_initializer/mhd_level_initializer.hpp"
-#include "amr/messengers/hybrid_hybrid_messenger_strategy.hpp"
 #include "amr/messengers/messenger_factory.hpp"
-#include "amr/messengers/mhd_hybrid_messenger_strategy.hpp"
-#include "amr/messengers/mhd_messenger.hpp"
 #include "amr/multiphysics_integrator.hpp"
 #include "amr/physical_models/hybrid_model.hpp"
 #include "amr/physical_models/mhd_model.hpp"
 #include "amr/physical_models/physical_model.hpp"
-#include "amr/solvers/mhd_resolver.hpp"
-#include "amr/solvers/solver_mhd.hpp"
-#include "amr/solvers/solver_ppc.hpp"
-#include "amr/solvers/time_integrator/base_mhd_timestepper.hpp"
 #include "amr/types/amr_types.hpp"
 #include "phare_amr.hpp"
 
 #include <memory>
+
+// the solvers are only declared here: their definitions (and the numerics they pull in) are
+//  included by the translation units that build them, so editing a solver or a numerical
+//  scheme does not recompile every unit, see simulator/simulator_solvers.hpp and
+//  simulator/simulator_mhd_solver_variant.hpp
+//  the same for the messengers (simulator/simulator_messengers.hpp) and the level initializers
+//  (simulator/simulator_integrator.hpp)
+namespace PHARE::solver
+{
+template<typename HybridModel, typename AMR_Types>
+class SolverPPC;
+template<typename HybridModel>
+class HybridLevelInitializer;
+template<typename MHDModel>
+class MHDLevelInitializer;
+} // namespace PHARE::solver
+namespace PHARE::amr
+{
+template<typename HybridModel>
+class HybridHybridMessengerStrategy;
+} // namespace PHARE::amr
 
 namespace PHARE
 {
@@ -65,12 +75,8 @@ struct HybridStack<opts, CoreTypes, true>
                       amr::SAMRAI_Types, typename CoreTypes::Hybrid::Grid_t>;
     using Solver_t = PHARE::solver::SolverPPC<Model_t, PHARE::amr::SAMRAI_Types>;
 
-    using Splitter_t = PHARE::amr::Splitter<PHARE::core::DimConst<opts.dimension>,
-                                            PHARE::core::InterpConst<opts.interp_order>,
-                                            PHARE::core::RefinedParticlesConst<opts.nbRefinedPart>>;
-    using RefinementParams_t
-        = PHARE::amr::RefinementParams<typename CoreTypes::Hybrid::ParticleArray_t, Splitter_t>;
-
+    // no Splitter_t: the refined particle count is chosen at run time,
+    //  see Simulator::particle_refine_ops
     using LevelInitializer_t = HybridLevelInitializer<Model_t>;
 };
 
@@ -88,9 +94,8 @@ struct MHDStack<opts, CoreTypes, true>
     using GridLayout_t = CoreTypes::MHD::GridLayout_t;
     using Model_t = MHDModel<GridLayout_t, typename CoreTypes::MHD::VecField_t, amr::SAMRAI_Types,
                              typename CoreTypes::MHD::Grid_t>;
-    using Solver_t
-        = PHARE::solver::SolverMHD<Model_t, PHARE::amr::SAMRAI_Types,
-                                   typename MHDResolver<opts, Model_t>::MHDTimeStepper_t>;
+    // no Solver_t: the solver is not part of the simulator identity, it is chosen at run time,
+    //  see MHDSolverOpts and simulator/simulator_mhd_solver_variant.hpp
 
     using LevelInitializer_t = MHDLevelInitializer<Model_t>;
 };
@@ -106,8 +111,7 @@ struct FactorySelector<opts, Hybrid, MHD, true, false>
 {
     using Messenger_t
         = amr::MessengerFactory<typename Hybrid::Model_t, typename Hybrid::Model_t,
-                                amr::HybridHybridMessengerStrategy<
-                                    typename Hybrid::Model_t, typename Hybrid::RefinementParams_t>>;
+                                amr::HybridHybridMessengerStrategy<typename Hybrid::Model_t>>;
     using LevelInit_t
         = LevelInitializerFactory<amr::SAMRAI_Types, typename Hybrid::LevelInitializer_t>;
 };
@@ -128,8 +132,7 @@ struct FactorySelector<opts, Hybrid, MHD, true, true>
 {
     using Messenger_t = amr::MessengerFactory<
         typename MHD::Model_t, typename Hybrid::Model_t,
-        amr::HybridHybridMessengerStrategy<typename Hybrid::Model_t,
-                                           typename Hybrid::RefinementParams_t>,
+        amr::HybridHybridMessengerStrategy<typename Hybrid::Model_t>,
         amr::MHDHybridMessengerStrategy<typename MHD::Model_t, typename Hybrid::Model_t>,
         amr::MHDMessenger<typename MHD::Model_t>>;
     using LevelInit_t
@@ -140,7 +143,6 @@ struct FactorySelector<opts, Hybrid, MHD, true, true>
 template<auto opts>
 struct PHARE_Types
 {
-    static_assert(opts.mhd_axes_consistent());
     static_assert(has_hybrid_v<opts> || has_mhd_v<opts>, "a build must enable at least one model");
 
     auto static constexpr dimension = opts.dimension;

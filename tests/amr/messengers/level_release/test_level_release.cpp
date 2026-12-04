@@ -12,9 +12,20 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
+
+namespace PHARE
+{
+// the MHD solver job_mhd.py asks for, built into this test as a module would hold it
+//  see simulator/simulator_mhd_solvers.hpp
+template<>
+constexpr auto mhd_solver_variants<SimOpts{2, 0, 4}>
+    = std::array{MHDSolverOpts{MHDOpts::ReconstructionType::WENOZ, MHDOpts::SlopeLimiterType::None,
+                               MHDOpts::RiemannSolverType::Rusanov, /*Hall=*/false}};
+} // namespace PHARE
 
 /*
  * A SAMRAI schedule holds the levels it was built on. When the tags no longer ask for the finest
@@ -24,12 +35,10 @@
  */
 
 #if PHARE_TEST_MHD
-using Simulator    = SimulatorTestParam<SimOpts{2, 0, 0, MHDOpts::ReconstructionType::WENOZ,
-                                             MHDOpts::SlopeLimiterType::None,
-                                             MHDOpts::RiemannSolverType::Rusanov}>;
+using Simulator    = SimulatorTestParam<SimOpts{2, 0, 4}>;
 auto constexpr job = "job_mhd";
 #else
-using Simulator    = SimulatorTestParam<SimOpts{1, 1, 2}>;
+using Simulator    = SimulatorTestParam<SimOpts{1, 1}>;
 auto constexpr job = "job_hybrid";
 #endif
 

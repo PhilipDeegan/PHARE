@@ -25,10 +25,7 @@ constexpr SimOpts mhdOpts(std::size_t dim)
 {
     return SimOpts{dim,
                    0,
-                   0,
-                   MHDOpts::ReconstructionType::Constant,
-                   MHDOpts::SlopeLimiterType::None,
-                   MHDOpts::RiemannSolverType::Rusanov};
+                   PHARE::MHDOpts::field_ghost_width(MHDOpts::ReconstructionType::Constant)};
 }
 
 template<std::size_t dim>

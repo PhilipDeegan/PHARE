@@ -129,7 +129,7 @@ void validateFluidDump(Simulator& sim, Hi5Diagnostic& hi5)
     using namespace std::string_literals;
     std::size_t static constexpr dimension = Simulator::dimension;
     auto constexpr static opts
-        = SimOpts{dimension, Simulator::interp_order, Simulator::nbRefinedPart};
+        = SimOpts{dimension, Simulator::interp_order};
 
     using GridLayout = core::PHARE_Types<opts>::Hybrid::GridLayout_t;
 
@@ -171,7 +171,7 @@ void validateElectromagDump(Simulator& sim, Hi5Diagnostic& hi5)
 {
     std::size_t static constexpr dimension = Simulator::dimension;
     auto constexpr static opts
-        = SimOpts{dimension, Simulator::interp_order, Simulator::nbRefinedPart};
+        = SimOpts{dimension, Simulator::interp_order};
 
     using GridLayout = core::PHARE_Types<opts>::Hybrid::GridLayout_t;
 
@@ -199,7 +199,7 @@ void validateParticleDump(Simulator& sim, Hi5Diagnostic& hi5)
 {
     std::size_t static constexpr dimension = Simulator::dimension;
     auto constexpr static opts
-        = SimOpts{dimension, Simulator::interp_order, Simulator::nbRefinedPart};
+        = SimOpts{dimension, Simulator::interp_order};
 
     using GridLayout = core::PHARE_Types<opts>::Hybrid::GridLayout_t;
 
@@ -261,7 +261,7 @@ void validateAttributes(Simulator& sim, Hi5Diagnostic& hi5)
 {
     std::size_t static constexpr dimension = Simulator::dimension;
     auto constexpr static opts
-        = SimOpts{dimension, Simulator::interp_order, Simulator::nbRefinedPart};
+        = SimOpts{dimension, Simulator::interp_order};
 
     using GridLayout = core::PHARE_Types<opts>::Hybrid::GridLayout_t;
 

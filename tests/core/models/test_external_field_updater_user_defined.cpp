@@ -42,9 +42,7 @@ namespace
 template<std::size_t dim>
 constexpr SimOpts mhd_opts{.dimension           = dim,
                            .interp_order        = 1,
-                           .reconstruction_type = MHDOpts::ReconstructionType::Constant,
-                           .slope_limiter_type  = MHDOpts::SlopeLimiterType::None,
-                           .riemann_solver_type = MHDOpts::RiemannSolverType::Rusanov};
+                           .mhd_ghost_width = PHARE::MHDOpts::field_ghost_width(MHDOpts::ReconstructionType::Constant)};
 
 template<std::size_t dim>
 using MHDTypes = PHARE_Types<mhd_opts<dim>>::MHD;

@@ -40,7 +40,8 @@ struct PHARE_Types
 
     struct Hybrid
     {
-        auto static constexpr field_options  = HybridFieldOptions<opts>{};
+        auto static constexpr field_options
+            = HybridFieldOptions<HybridLayoutKey{opts.dimension, opts.interp_order}>{};
         auto static constexpr hybrid_options = HybridOptions<field_options>{};
         using Grid_t                         = Grid<Array_t, HybridQuantity::Scalar>;
         using Field_t                        = Field<dimension, HybridQuantity::Scalar>;
@@ -66,7 +67,8 @@ struct PHARE_Types
 
     struct MHD
     {
-        auto static constexpr field_options = MHDFieldOptions<opts>{};
+        auto static constexpr field_options
+            = MHDFieldOptions<MHDLayoutKey{opts.dimension, opts.mhd_ghost_width}>{};
         auto static constexpr mhd_options   = MHDOptions<field_options>{};
         using Grid_t                        = Grid<Array_t, MHDQuantity::Scalar>;
         using Field_t                       = Field<dimension, MHDQuantity::Scalar>;

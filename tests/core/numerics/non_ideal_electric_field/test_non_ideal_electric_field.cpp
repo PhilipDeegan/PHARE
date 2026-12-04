@@ -29,12 +29,9 @@ namespace PHARE::core
 template<std::size_t dim>
 struct MHDParam
 {
-    static constexpr SimOpts opts{dim,
-                                  0,
-                                  0,
-                                  MHDOpts::ReconstructionType::Constant,
-                                  MHDOpts::SlopeLimiterType::None,
-                                  MHDOpts::RiemannSolverType::Rusanov};
+    // the layout depends on the ghost width only, the reconstruction is a solver option
+    static constexpr SimOpts opts{
+        dim, 0, MHDOpts::field_ghost_width(MHDOpts::ReconstructionType::Constant)};
     using Model = PHARE_Types<opts>::MHD;
 };
 
