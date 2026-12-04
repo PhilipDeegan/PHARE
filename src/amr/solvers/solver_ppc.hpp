@@ -1,40 +1,56 @@
 #ifndef PHARE_SOLVER_PPC_HPP
 #define PHARE_SOLVER_PPC_HPP
 
-#include "phare_mpi.hpp" // IWYU pragma: keep
-#include "core/models/quantities/hybrid_quantities.hpp"
-#include "core/numerics/ohm/ohm.hpp"
-#include "core/utilities/algorithm.hpp"
-#include "mpi/mpi_utils.hpp"
-#include "core/data/vecfield/vecfield.hpp"
-#include "core/numerics/ion_updater/ion_updater.hpp"
-#include "core/numerics/riemann_solvers/mhd_speeds.hpp"
+#include "initializer/data_provider.hpp"
 
-#include "amr/solvers/solver.hpp"
+#include "core/data/field/field_traits.hpp"
+#include "core/data/vecfield/vecfield.hpp"
+#include "core/data/vecfield/vecfield_component.hpp"
+#include "core/def.hpp"
+#include "core/errors.hpp"
+#include "core/logger.hpp"
+#include "core/models/quantities/hybrid_quantities.hpp"
+#include "core/numerics/ion_updater/ion_updater.hpp"
+#include "core/numerics/ohm/ohm.hpp"
+#include "core/numerics/riemann_solvers/mhd_speeds.hpp"
+#include "core/utilities/algorithm.hpp"
+#include "core/utilities/index/index.hpp"
+
+#include "mpi/mpi_utils.hpp"
+
 #include "amr/messengers/hybrid_messenger.hpp"
+#include "amr/messengers/hybrid_messenger_info.hpp"
+#include "amr/messengers/messenger.hpp"
+#include "amr/messengers/messenger_info.hpp"
+#include "amr/physical_models/physical_model.hpp"
 #include "amr/resources_manager/amr_utils.hpp"
+#include "amr/solvers/solver.hpp"
 #include "amr/solvers/solver_field_evolvers.hpp"
 #include "amr/solvers/solver_hybrid_field_evolvers.hpp"
-#include "amr/physical_models/physical_model.hpp"
-#include "amr/messengers/hybrid_messenger_info.hpp"
 
-#include <SAMRAI/hier/Patch.h>
-#include "SAMRAI/hier/PatchLevel.h"
-
+#include <algorithm>
+#include <cstddef>
+#include <limits>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <tuple>
 #include <unordered_map>
-#include <cmath>
 
 
 namespace PHARE::solver
 {
 // -----------------------------------------------------------------------------
 
+
 template<typename HybridModel, typename AMR_Types>
 class SolverPPC : public ISolver<AMR_Types>
 {
+    // emits predictor1_/predictor2_/corrector_ in another translation unit, see
+    //  solver_ppc_steps.hpp
+    template<typename>
+    friend struct SolverPPCSteps;
+
 private:
     static constexpr auto dimension = HybridModel::dimension;
 
@@ -407,129 +423,7 @@ void SolverPPC<HybridModel, AMR_Types>::advanceLevel(hierarchy_t const& hierarch
 
 
 
-template<typename HybridModel, typename AMR_Types>
-void SolverPPC<HybridModel, AMR_Types>::predictor1_(level_t& level, HybridModel& model,
-                                                    Messenger& fromCoarser,
-                                                    double const currentTime, double const newTime)
-{
-    PHARE_LOG_SCOPE(1, "SolverPPC::predictor1_");
-
-    TimeSetter setTime{level, model, newTime};
-
-    Faraday_t faraday{level, model};
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::predictor1_.faraday");
-        auto const dt = newTime - currentTime;
-        faraday(model.state.electromag.B, model.state.electromag.E, electromagPred_.B, dt);
-        setTime(electromagPred_.B);
-    }
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::predictor1_.faraday::schedules");
-        fromCoarser.fillMagneticGhosts(electromagPred_.B, level, newTime);
-    }
-
-    Ampere_t ampere{level, model};
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::predictor1_.ampere");
-        ampere(electromagPred_.B, model.state.J);
-        setTime(model.state.J);
-    }
-
-
-    Ohm_t ohm{ohm_info, level, model};
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::predictor1_.ohm");
-        update_electrons(level, model);
-        ohm(electromagPred_.B, electromagPred_.E, model.state.electrons);
-        setTime(electromagPred_.E);
-    }
-}
-
-
-template<typename HybridModel, typename AMR_Types>
-void SolverPPC<HybridModel, AMR_Types>::predictor2_(level_t& level, HybridModel& model,
-                                                    Messenger& fromCoarser,
-                                                    double const currentTime, double const newTime)
-{
-    PHARE_LOG_SCOPE(1, "SolverPPC::predictor2_");
-
-    TimeSetter setTime{level, model, newTime};
-
-    Faraday_t faraday{level, model};
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::predictor2_.faraday");
-        auto dt = newTime - currentTime;
-        faraday(model.state.electromag.B, electromagAvg_.E, electromagPred_.B, dt);
-        setTime(electromagPred_.B);
-    }
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::predictor2_.faraday::schedules");
-        fromCoarser.fillMagneticGhosts(electromagPred_.B, level, newTime);
-    }
-
-    Ampere_t ampere{level, model};
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::predictor2_.ampere");
-        ampere(electromagPred_.B, model.state.J);
-        setTime(model.state.J);
-    }
-
-    Ohm_t ohm{ohm_info, level, model};
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::predictor2_.ohm");
-        update_electrons(level, model);
-        ohm(electromagPred_.B, electromagPred_.E, model.state.electrons);
-        setTime(electromagPred_.E);
-    }
-}
-
-
-
-
-template<typename HybridModel, typename AMR_Types>
-void SolverPPC<HybridModel, AMR_Types>::corrector_(level_t& level, HybridModel& model,
-                                                   Messenger& fromCoarser, double const currentTime,
-                                                   double const newTime)
-{
-    PHARE_LOG_SCOPE(1, "SolverPPC::corrector_");
-
-    auto levelNumber = level.getLevelNumber();
-    TimeSetter setTime{level, model, newTime};
-
-    auto& electromag = model.state.electromag;
-    Faraday_t faraday{level, model};
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::corrector_.faraday");
-        auto dt = newTime - currentTime;
-        faraday(electromag.B, electromagAvg_.E, electromag.B, dt);
-        setTime(model.state.electromag.B);
-    }
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::corrector_.faraday::schedules");
-        fromCoarser.fillMagneticGhosts(model.state.electromag.B, level, newTime);
-    }
-
-    Ampere_t ampere{level, model};
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::corrector_.ampere");
-        ampere(electromag.B, model.state.J);
-        setTime(model.state.J);
-    }
-
-    Ohm_t ohm{ohm_info, level, model};
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::corrector_.ohm");
-
-        update_electrons(level, model);
-        ohm(electromag.B, electromag.E, model.state.electrons);
-        setTime(model.state.electromag.E);
-    }
-    {
-        PHARE_LOG_SCOPE(1, "SolverPPC::corrector_.ohm::schedules");
-        fromCoarser.fillElectricGhosts(model.state.electromag.E, level, newTime);
-    }
-}
-
+// predictor1_/predictor2_/corrector_ are defined in solver_ppc_steps.hpp
 
 
 template<typename HybridModel, typename AMR_Types>

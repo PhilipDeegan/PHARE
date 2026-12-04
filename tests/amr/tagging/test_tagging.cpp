@@ -1,38 +1,69 @@
 
 
-#include "phare_solver.hpp"
-#include "simulator/simulator_def.hpp"
+#include "initializer/data_provider.hpp"
 
-#include "amr/tagging/tagger_factory.hpp"
-#include "amr/tagging/tagging_quantities.hpp"
-#include "amr/tagging/lohner_parameters.hpp"
+#include "core/data/field/field.hpp"
+#include "core/data/grid/gridlayoutdefs.hpp"
+#include "core/data/tensorfield/tensorfield.hpp"
+#include "core/data/vecfield/vecfield_component.hpp"
+#include "core/models/hybrid_state.hpp"
+#include "core/models/mhd_state.hpp"
+#include "core/models/options/mhd_options.hpp"
+#include "core/models/options/mhd_options_def.hpp"
+#include "core/models/quantities/hybrid_quantities.hpp"
+#include "core/models/quantities/mhd_quantities.hpp"
+#include "core/utilities/array.hpp"
+#include "core/utilities/numeric.hpp"
+#include "core/utilities/point/point.hpp"
+#include "core/utilities/span.hpp"
+#include "phare_core.hpp"
+
 #include "amr/tagging/default_tagger_strategy.hpp"
 #include "amr/tagging/gradient_scale_tagger_strategy.hpp"
-#include "amr/tagging/per_quantity_tagger_strategy.hpp"
-#include "amr/tagging/lohner_per_direction_tagger_strategy.hpp"
 #include "amr/tagging/lohner_cross_derivatives_tagger_strategy.hpp"
+#include "amr/tagging/lohner_parameters.hpp"
+#include "amr/tagging/lohner_per_direction_tagger_strategy.hpp"
+#include "amr/tagging/per_quantity_tagger_strategy.hpp"
+#include "amr/tagging/tagger_factory.hpp"
+#include "amr/tagging/tagging_quantities.hpp"
+#include "amr/types/amr_types.hpp"
+#include "phare_solver.hpp"
+
+#include "simulator/simulator_def.hpp"
 
 #include "tests/core/data/gridlayout/test_gridlayout.hpp"
-#include "tests/core/data/vecfield/test_vecfield_fixtures.hpp"
 #include "tests/core/data/mhd_state/test_mhd_state_fixtures.hpp"
+#include "tests/core/data/vecfield/test_vecfield_fixtures.hpp"
+#include "tests/core/data/vecfield/test_vecfield_fixtures_mhd.hpp"
 
-#include "gtest/gtest.h"
+#include <dict.hpp>
 
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <iterator>
 #include <limits>
 #include <map>
+#include <memory>
 #include <random>
 #include <span>
-#include <string>
-#include <vector>
-#include <algorithm>
 #include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 using namespace PHARE::amr;
+using namespace PHARE::core;
 
 TEST(test_tagger, fromFactoryValid)
 {
-    auto static constexpr opts = PHARE::SimOpts{1ul, 1ul, 2ul};
+    auto static constexpr opts = PHARE::SimOpts{1ul, 1ul};
     using phare_types          = PHARE::solver::PHARE_Types<opts>;
     using hybrid_model         = phare_types::Hybrid::Model_t;
     PHARE::initializer::PHAREDict dict;
@@ -44,7 +75,7 @@ TEST(test_tagger, fromFactoryValid)
 
 TEST(test_tagger, fromFactoryInvalid)
 {
-    auto static constexpr opts = PHARE::SimOpts{1ul, 1ul, 2ul};
+    auto static constexpr opts = PHARE::SimOpts{1ul, 1ul};
     using phare_types          = PHARE::solver::PHARE_Types<opts>;
     using hybrid_model         = phare_types::Hybrid::Model_t;
     PHARE::initializer::PHAREDict dict;
@@ -221,7 +252,7 @@ struct TestTagger : public ::testing::Test
     auto static constexpr dim            = TaggingTestInfo_t::dim;
     auto static constexpr interp_order   = TaggingTestInfo_t::interp;
     auto static constexpr refinedPartNbr = TaggingTestInfo_t::refinedPartNbr;
-    auto static constexpr opts           = PHARE::SimOpts{dim, interp_order, refinedPartNbr};
+    auto static constexpr opts           = PHARE::SimOpts{dim, interp_order};
 
     using phare_types = PHARE::core::PHARE_Types<opts>;
     using Electromag  = phare_types::Hybrid::Electromag_t;
@@ -307,10 +338,7 @@ constexpr PHARE::SimOpts mhdOpts(std::size_t dim)
 {
     return PHARE::SimOpts{dim,
                           0,
-                          0,
-                          PHARE::MHDOpts::ReconstructionType::Linear,
-                          PHARE::MHDOpts::SlopeLimiterType::VanLeer,
-                          PHARE::MHDOpts::RiemannSolverType::Rusanov};
+                          PHARE::MHDOpts::field_ghost_width(PHARE::MHDOpts::ReconstructionType::Linear)};
 }
 
 template<std::size_t dim>
@@ -1781,7 +1809,7 @@ TEST(GradientScale, PerQuantityRefMagnitudes)
 
 TEST(TaggerFactory, hybridAndMHDMethods)
 {
-    using hybrid_model = PHARE::solver::PHARE_Types<PHARE::SimOpts{1ul, 1ul, 2ul}>::Hybrid::Model_t;
+    using hybrid_model = PHARE::solver::PHARE_Types<PHARE::SimOpts{1ul, 1ul}>::Hybrid::Model_t;
     using mhd_model    = PHARE::solver::PHARE_Types<mhdOpts(1)>::MHD::Model_t;
 
     for (std::string const method : {"default", "lohner-per-direction", "lohner-cross-derivatives"})

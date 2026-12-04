@@ -1,15 +1,22 @@
-#include "phare_core.hpp"
-#include "simulator/simulator_def.hpp"
+#include "core/models/options/mhd_options_def.hpp"
+#include "core/models/quantities/hybrid_quantities.hpp"
+#include "core/models/quantities/mhd_quantities.hpp"
 #include "core/numerics/ampere/ampere.hpp"
 #include "core/numerics/faraday/faraday.hpp"
+#include "core/utilities/point/point.hpp"
+#include "phare_core.hpp"
 
-#include "benchmark/benchmark.h"
+#include "simulator/simulator_def.hpp"
+
+#include <benchmark/benchmark.h>
 
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <string>
+#include <vector>
 
 namespace PHARE::core::bench
 {
@@ -18,10 +25,7 @@ constexpr SimOpts mhdOpts(std::size_t dim)
 {
     return SimOpts{dim,
                    0,
-                   0,
-                   MHDOpts::ReconstructionType::Constant,
-                   MHDOpts::SlopeLimiterType::None,
-                   MHDOpts::RiemannSolverType::Rusanov};
+                   PHARE::MHDOpts::field_ghost_width(MHDOpts::ReconstructionType::Constant)};
 }
 
 template<std::size_t dim>

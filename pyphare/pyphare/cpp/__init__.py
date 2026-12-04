@@ -5,8 +5,28 @@ import os
 _libs = {}
 
 
+def _mhd_ghost_width(reconstruction):
+    """The MHD field ghost width a reconstruction needs, see MHDOpts::field_ghost_width."""
+    return 2 if reconstruction == "Constant" else 4
+
+
 def _simulator_id_parts(sim):
-    """The build permutation fields, in the order the res/sim files list them."""
+    """The module identity: what the data layout depends on, see SimOpts.
+    The MHD solver and the refined particle count are chosen at run time among those built in
+    the module."""
+    parts = [str(sim.ndim)]
+
+    if sim.interp_order:  # the refined particle count is chosen at run time
+        parts += [str(sim.interp_order)]
+
+    if sim.mhd_timestepper:
+        parts += [f"mhd{_mhd_ghost_width(sim.reconstruction)}"]
+
+    return parts
+
+
+def _permutation_line_parts(sim):
+    """The res/sim permutation file fields, in the order the res/sim files list them."""
     parts = [str(sim.ndim)]
 
     if sim.interp_order:
@@ -29,10 +49,9 @@ def simulator_id(sim):
 
 
 def permutation_line(sim):
-    """The res/sim permutation file line that builds this simulation's module.
-    Not derivable from simulator_id by splitting: field values contain '_'
-    (SSPRK4_5)."""
-    return ",".join(_simulator_id_parts(sim))
+    """The res/sim permutation file line that builds this simulation's module and solver.
+    Not derivable from simulator_id: the MHD solver is not part of the module identity."""
+    return ",".join(_permutation_line_parts(sim))
 
 
 def built_simulator_ids():
@@ -93,12 +112,10 @@ def build_config_as_json():
     return json.dumps(build_config())
 
 
-def splitter_type(sim):
-    return cpp_lib(sim).Splitter
-
-
 def split_pyarrays_fn(sim):
-    return cpp_lib(sim).split_pyarray_particles
+    """the refined particle count is chosen at run time, a module holds every implemented one"""
+    split = cpp_lib(sim).split_pyarray_particles
+    return lambda particles: split(particles, sim.refined_particle_nbr)
 
 
 def mpi_rank():

@@ -12,7 +12,7 @@ import numpy as np
 import pyphare.pharein as ph
 from pyphare.core.box import Box
 from pyphare.core.gridlayout import MHDGridLayoutFor
-from pyphare.cpp import simulator_id
+from pyphare.cpp import simulator_id, permutation_line
 from pyphare.pharesee.hierarchy.hierarchy import PatchHierarchy
 from pyphare.pharesee.hierarchy.hierarchy_utils import single_patch_for_LO
 from pyphare.pharesee.hierarchy.patch import Patch
@@ -126,7 +126,9 @@ class MHDOnlyThroughTestHelperTest(SimulatorTest):
         sim = self.mhd_simulation()
         self.assertEqual(sim.interp_order, 0)  # internal, C++-facing value
         self.assertEqual(sim.refined_particle_nbr, 0)
-        self.assertEqual(simulator_id(sim), "1_Linear_VanLeer_Rusanov_false")
+        # the module is the MHD layout only, the solver is chosen in it at run time
+        self.assertEqual(simulator_id(sim), "1_mhd4")
+        self.assertEqual(permutation_line(sim), "1,Linear,VanLeer,Rusanov,false")
 
 
 if __name__ == "__main__":

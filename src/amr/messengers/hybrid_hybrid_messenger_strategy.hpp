@@ -1,49 +1,60 @@
 #ifndef PHARE_HYBRID_HYBRID_MESSENGER_STRATEGY_HPP
 #define PHARE_HYBRID_HYBRID_MESSENGER_STRATEGY_HPP
 
+#include "core/data/grid/gridlayoutdefs.hpp"
+#include "core/data/ndarray/ndarray_vector.hpp"
 #include "core/def.hpp" // IWYU pragma: keep
 #include "core/logger.hpp"
-#include "phare_mpi.hpp" // IWYU pragma: keep
-#include "core/data/ndarray/ndarray_vector.hpp"
 #include "core/models/quantities/hybrid_quantities.hpp"
 #include "core/numerics/interpolator/interpolator.hpp"
+#include "core/numerics/moments/level_ghost_ownership.hpp"
 #include "core/numerics/moments/moments.hpp"
 
-#include "refiner_pool.hpp"
-#include "synchronizer_pool.hpp"
+#include "phare_mpi.hpp" // IWYU pragma: keep
 
+#include "amr/data/field/coarsening/default_field_coarsener.hpp"
+#include "amr/data/field/coarsening/electric_field_coarsener.hpp"
+#include "amr/data/field/coarsening/field_coarsen_operator.hpp"
 #include "amr/data/field/coarsening/moments_coarsener.hpp"
-#include "amr/types/amr_types.hpp"
-#include "amr/messengers/messenger_info.hpp"
-#include "amr/resources_manager/amr_utils.hpp"
+#include "amr/data/field/field_variable_fill_pattern.hpp"
+#include "amr/data/field/refine/composite_field_refiner.hpp"
+#include "amr/data/field/refine/field_refine_operator.hpp"
+#include "amr/data/field/refine/magnetic_composite_refiner.hpp"
+#include "amr/data/field/refine/magnetic_refine_patch_strategy.hpp"
+#include "amr/data/field/time_interpolate/field_linear_time_interpolate.hpp"
+#include "amr/data/particles/particles_variable_fill_pattern.hpp"
+#include "amr/data/tensorfield/tensor_field_data.hpp"
 #include "amr/messengers/hybrid_messenger_info.hpp"
 #include "amr/messengers/hybrid_messenger_strategy.hpp"
-#include "amr/data/field/refine/magnetic_refine_patch_strategy.hpp"
-#include "amr/data/field/coarsening/electric_field_coarsener.hpp"
-#include "amr/data/field/field_variable_fill_pattern.hpp"
-#include "amr/data/field/refine/field_refine_operator.hpp"
-#include "amr/data/field/refine/composite_field_refiner.hpp"
-#include "amr/data/field/refine/magnetic_composite_refiner.hpp"
+#include "amr/messengers/messenger_info.hpp"
 #include "amr/messengers/refinement_config.hpp"
-#include "amr/data/field/coarsening/field_coarsen_operator.hpp"
-#include "amr/data/field/coarsening/default_field_coarsener.hpp"
-#include "amr/data/particles/particles_variable_fill_pattern.hpp"
-#include "amr/data/field/time_interpolate/field_linear_time_interpolate.hpp"
+#include "amr/messengers/refiner.hpp"
+#include "amr/messengers/refiner_pool.hpp"
+#include "amr/messengers/synchronizer_pool.hpp"
+#include "amr/resources_manager/amr_utils.hpp"
 
-#include <SAMRAI/hier/IntVector.h>
-#include <SAMRAI/hier/Patch.h>
-#include <SAMRAI/xfer/RefineSchedule.h>
+#include <SAMRAI/hier/CoarsenOperator.h>
+#include <SAMRAI/hier/GlobalId.h>
+#include <SAMRAI/hier/RefineOperator.h>
+#include <SAMRAI/hier/TimeInterpolateOperator.h>
+#include <SAMRAI/tbox/Dimension.h>
+#include <SAMRAI/xfer/CoarsenAlgorithm.h>
+#include <SAMRAI/xfer/CoarsenSchedule.h>
 #include <SAMRAI/xfer/RefineAlgorithm.h>
-#include <SAMRAI/hier/CoarseFineBoundary.h>
-#include <SAMRAI/xfer/BoxGeometryVariableFillPattern.h>
+#include <SAMRAI/xfer/RefineSchedule.h>
 
-#include <map>
-#include <memory>
-#include <string>
-#include <vector>
-#include <utility>
+#include <cassert>
+#include <cstddef>
 #include <iomanip>
 #include <iostream>
+#include <limits>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 
 
@@ -55,7 +66,7 @@ namespace amr
     /** \brief An HybridMessenger is the specialization of a HybridMessengerStrategy for hybrid
      * to hybrid data communications.
      */
-    template<typename HybridModel, typename RefinementParams>
+    template<typename HybridModel>
     class HybridHybridMessengerStrategy : public HybridMessengerStrategy<HybridModel>
     {
         using amr_types     = HybridModel::amr_types;
@@ -79,10 +90,6 @@ namespace amr
 
         static constexpr std::size_t dimension   = GridLayoutT::dimension;
         static constexpr std::size_t interpOrder = GridLayoutT::options.interp_order;
-
-        using InteriorParticleRefineOp = RefinementParams::InteriorParticleRefineOp;
-        using CoarseToFineRefineOpOld  = RefinementParams::CoarseToFineRefineOpOld;
-        using CoarseToFineRefineOpNew  = RefinementParams::CoarseToFineRefineOpNew;
 
         using FieldTimeInterp = FieldLinearTimeInterpolate<GridLayoutT, GridT>;
 
@@ -118,6 +125,7 @@ namespace amr
             , firstLevel_{firstLevel}
         {
             makeRefineOperators_(refinementConfig);
+            makeParticleRefineOperators_(refinementConfig);
 
             resourcesManager_->registerResources(Bold_);
             resourcesManager_->registerResources(Eold_);
@@ -784,6 +792,19 @@ namespace amr
         // kernels are built from the configured order; B uses the stage-1 magnetic kernel (fills
         // every fine face; the magnetic patch strategy runs the stage-2 divB touch-up afterward).
         // Particle refine operators (interior / level-ghost) are NOT touched.
+        // the refined particle count is chosen at run time, the operators for it come from the
+        //  simulator, see Simulator::particle_refine_ops
+        void makeParticleRefineOperators_(RefinementConfig const& config)
+        {
+            if (!config.makeParticleRefineOps)
+                throw std::runtime_error(
+                    "HybridHybridMessengerStrategy: no particle refine operators given");
+            auto ops                  = config.makeParticleRefineOps();
+            interiorParticleRefineOp_ = std::move(ops.interior);
+            levelGhostParticlesOldOp_ = std::move(ops.levelGhostOld);
+            levelGhostParticlesNewOp_ = std::move(ops.levelGhostNew);
+        }
+
         void makeRefineOperators_(RefinementConfig const& config)
         {
             auto fieldKernel = [&] {
@@ -1118,7 +1139,7 @@ namespace amr
 
         using RefOp_ptr = std::shared_ptr<RefineOperator>;
 
-        RefOp_ptr interiorParticleRefineOp_{std::make_shared<InteriorParticleRefineOp>()};
+        RefOp_ptr interiorParticleRefineOp_;
 
         //! store communicators for coarse to fine particles old
         // pools of refiners to fill level ghost particles, old and new ones
@@ -1126,8 +1147,8 @@ namespace amr
         static auto constexpr LGRefT = RefinerType::LevelBorderParticles;
         RefinerPool<rm_t, LGRefT> lvlGhostPartOldRefiners_{resourcesManager_};
         RefinerPool<rm_t, LGRefT> lvlGhostPartNewRefiners_{resourcesManager_};
-        RefOp_ptr levelGhostParticlesOldOp_{std::make_shared<CoarseToFineRefineOpOld>()};
-        RefOp_ptr levelGhostParticlesNewOp_{std::make_shared<CoarseToFineRefineOpNew>()};
+        RefOp_ptr levelGhostParticlesOldOp_;
+        RefOp_ptr levelGhostParticlesNewOp_;
 
         // per level and patch, the level ghost particles the patch deposits
         std::map<int, std::map<SAMRAI::hier::GlobalId,

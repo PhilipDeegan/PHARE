@@ -1,0 +1,18 @@
+// generated from src/python3/cpp_simulator_mhd_solver.cpp.in by src/python3/CMakeLists.txt
+// one MHD solver of the cpp_<PHARE_SIM_ID> module, see simulator/simulator_mhd_solvers.hpp
+
+#if !defined(PHARE_SIM_STR) || !defined(PHARE_SIM_ID)
+#error // needs PHARE_SIM_STR! like "1, 1, 1"
+#endif // PHARE_SIM_STR
+
+#include "python3/cpp_simulator_opts.hpp"
+#include "simulator/simulator_mhd_solver_variant.hpp"
+
+namespace PHARE
+{
+using namespace PHARE::MHDOpts;
+
+template std::unique_ptr<MHDISolver_t>
+make_mhd_solver_variant<pydata::simulator_options, MHDSolverOpts{@PHARE_MHD_SOLVER@}>(
+    initializer::PHAREDict const&);
+} // namespace PHARE

@@ -66,6 +66,7 @@ set( SOURCES_INC
      tagging/lohner_cross_derivatives_tagger_strategy.hpp
      solvers/solver.hpp
      solvers/solver_ppc.hpp
+     solvers/solver_ppc_steps.hpp
      solvers/solver_mhd.hpp
      physical_models/physical_model.hpp
      physical_models/hybrid_model.hpp

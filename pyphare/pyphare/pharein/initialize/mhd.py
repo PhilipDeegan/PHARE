@@ -16,6 +16,12 @@ def populateDict(sim):
 
 
 def _populate_algo(dp, sim):
+    # the MHD solver, chosen at run time among those built in the module, see SimOpts::FROM
+    dp.add_enum_int("simulation/reconstruction", "ReconstructionType", sim.reconstruction)
+    dp.add_enum_int("simulation/limiter", "SlopeLimiterType", sim.limiter)
+    dp.add_enum_int("simulation/riemann", "RiemannSolverType", sim.riemann)
+    dp.add_bool("simulation/hall", sim.hall)
+
     dp.add_double("simulation/algo/fv_method/resistivity", sim.eta)
     dp.add_double("simulation/algo/fv_method/hyper_resistivity", sim.nu)
     dp.add_double("simulation/algo/fv_method/heat_capacity_ratio", sim.gamma)

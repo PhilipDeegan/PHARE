@@ -1,14 +1,24 @@
-#include "core/boundary/boundary_manager.hpp"
-#include "core/models/quantities/mhd_quantities.hpp"
-
 #include "initializer/data_provider.hpp"
 
+#include "core/boundary/boundary.hpp"
+#include "core/boundary/boundary_defs.hpp"
+#include "core/boundary/boundary_manager.hpp"
+#include "core/models/options/mhd_options_def.hpp"
+#include "core/models/quantities/mhd_quantities.hpp"
 #include "phare_core.hpp"
+
 #include "simulator/simulator_def.hpp"
 
-#include "gtest/gtest.h"
+#include <dict.hpp>
 
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cstddef>
+#include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 using namespace PHARE::core;
 
@@ -17,9 +27,7 @@ constexpr std::size_t NUM_3D_EDGES = 12;
 constexpr std::size_t NUM_3D_NODES = 8;
 constexpr PHARE::SimOpts opts{.dimension           = dimension,
                               .interp_order        = 1,
-                              .reconstruction_type = PHARE::MHDOpts::ReconstructionType::Constant,
-                              .slope_limiter_type  = PHARE::MHDOpts::SlopeLimiterType::None,
-                              .riemann_solver_type = PHARE::MHDOpts::RiemannSolverType::Rusanov};
+                              .mhd_ghost_width = PHARE::MHDOpts::field_ghost_width(PHARE::MHDOpts::ReconstructionType::Constant)};
 constexpr std::size_t rank   = 1;
 using types                  = PHARE::core::PHARE_Types<opts>::MHD;
 using grid_type              = types::Grid_t;

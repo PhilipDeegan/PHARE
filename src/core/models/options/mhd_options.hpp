@@ -1,14 +1,25 @@
 #ifndef PHARE_OPTIONS_MHD_OPTIONS_HPP
 #define PHARE_OPTIONS_MHD_OPTIONS_HPP
 
-#include "core/models/quantities/mhd_quantities.hpp"
-#include "core/utilities/ghost_width_calculator.hpp"
 #include "core/data/grid/impl/yee/gridlayout_mhd_yee.hpp"
-#include "core/numerics/reconstructions/reconstruction_nghosts.hpp"
+#include "core/models/quantities/mhd_quantities.hpp"
+
+#include <cstddef>
+#include <cstdint>
 
 
 namespace PHARE
 {
+
+// all an MHD field layout depends on, see SimOpts::mhd_ghost_width
+//  any type with these members works as the key, a reduced key lets every simulator of the
+//  same dimension and ghost width share the layout types whatever the rest of its options
+struct MHDLayoutKey
+{
+    std::size_t dimension       = 1;
+    std::size_t mhd_ghost_width = 0;
+};
+
 
 template<auto opts_>
 struct MHDFieldOptions
@@ -21,11 +32,8 @@ struct MHDFieldOptions
     auto static constexpr opts      = opts_;
     auto static constexpr dimension = opts.dimension;
 
-    auto static constexpr reconstruction_nghosts
-        = MHDOpts::reconstruction_nghosts_v<opts.reconstruction_type>;
-
-    auto static constexpr field_ghost_width
-        = core::nbrGhostsFromReconstruction<reconstruction_nghosts>();
+    auto static constexpr field_ghost_width = static_cast<std::uint32_t>(opts.mhd_ghost_width);
+    static_assert(field_ghost_width > 0, "MHD fields need a ghost width, see SimOpts");
 };
 
 

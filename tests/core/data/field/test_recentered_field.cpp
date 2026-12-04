@@ -1,19 +1,31 @@
-#include "phare_core.hpp"
-#include "simulator/simulator_def.hpp"
-#include "core/data/grid/grid.hpp"
 #include "core/data/field/recentered_field.hpp"
+#include "core/data/grid/grid.hpp"
+#include "core/data/grid/gridlayoutdefs.hpp"
+#include "core/data/ndarray/ndarray_vector.hpp"
+#include "core/models/options/mhd_options_def.hpp"
+#include "core/models/quantities/hybrid_quantities.hpp"
+#include "core/models/quantities/mhd_quantities.hpp"
 #include "core/utilities/algorithm.hpp"
+#include "core/utilities/array.hpp"
 #include "core/utilities/box/box.hpp"
+#include "core/utilities/box/box_spans.hpp"
+#include "core/utilities/point/point.hpp"
+#include "phare_core.hpp"
+
+#include "simulator/simulator_def.hpp"
 
 #include "tests/core/data/gridlayout/test_gridlayout.hpp"
 
-#include "gtest/gtest.h"
+#include <gtest/gtest.h>
 
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
+#include <optional>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
 
 using namespace PHARE::core;
@@ -28,9 +40,7 @@ template<std::size_t dim>
 using MHDLayout = PHARE_Types<PHARE::SimOpts{
     .dimension           = dim,
     .interp_order        = 1,
-    .reconstruction_type = PHARE::MHDOpts::ReconstructionType::Constant,
-    .slope_limiter_type  = PHARE::MHDOpts::SlopeLimiterType::None,
-    .riemann_solver_type = PHARE::MHDOpts::RiemannSolverType::Rusanov}>::MHD::GridLayout_t;
+    .mhd_ghost_width = PHARE::MHDOpts::field_ghost_width(PHARE::MHDOpts::ReconstructionType::Constant)}>::MHD::GridLayout_t;
 
 template<std::size_t dim>
 using MHDGrid_t = Grid<NdArrayVector<dim>, MHDQuantity::Scalar>;

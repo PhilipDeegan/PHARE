@@ -1,11 +1,42 @@
-#include "phare_mpi.hpp"
+#include "core/data/field/field.hpp"
+#include "core/data/tensorfield/tensorfield.hpp"
+#include "core/models/options/mhd_options_def.hpp"
+
+#include "phare_mpi.hpp" // IWYU pragma: keep
+
+#include "amr/physical_models/mhd_model.hpp"
+#include "amr/resources_manager/resources_manager.hpp"
+#include "amr/samrai.hpp"
+#include "amr/wrappers/hierarchy.hpp"
+#include "amr/wrappers/integrator.hpp"
 
 #include "tests/simulator/per_test.hpp"
 
+#include <SAMRAI/hier/Box.h>
+#include <SAMRAI/hier/Patch.h>
+#include <SAMRAI/hier/PatchLevel.h>
+#include <SAMRAI/mesh/GriddingAlgorithmStrategy.h>
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <array>
+#include <cstdlib>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
+
+namespace PHARE
+{
+// the MHD solver job.py asks for, built into this test as a module would hold it
+//  see simulator/simulator_mhd_solvers.hpp
+template<>
+constexpr auto mhd_solver_variants<SimOpts{2, 0, 4}> = std::array{
+    MHDSolverOpts{MHDOpts::ReconstructionType::WENOZ, MHDOpts::SlopeLimiterType::None,
+                  MHDOpts::RiemannSolverType::Rusanov, /*Hall=*/false}};
+} // namespace PHARE
 
 /*
  * A level regridded or created between two syncs of its coarser level must take its ghosts from
@@ -17,9 +48,7 @@
  * they differ between the regrid times, and the regrid at the midpoint gives their average.
  */
 
-using MHDSimulator = SimulatorTestParam<SimOpts{2, 0, 0, MHDOpts::ReconstructionType::WENOZ,
-                                                MHDOpts::SlopeLimiterType::None,
-                                                MHDOpts::RiemannSolverType::Rusanov}>;
+using MHDSimulator = SimulatorTestParam<SimOpts{2, 0, 4}>;
 
 // every value of B, rho, rhoV and Etot on a patch, ghosts included, keyed by the patch box
 using LevelValues = std::map<std::string, std::vector<double>>;

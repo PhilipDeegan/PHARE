@@ -1,19 +1,26 @@
+#include "core/data/vecfield/vecfield_component.hpp"
 #include "core/models/external_field_updater_dipole.hpp"
+#include "core/models/options/mhd_options_def.hpp"
+#include "core/utilities/meta/for_N.hpp"
 #include "core/utilities/point/point.hpp"
-
 #include "phare_core.hpp"
+
 #include "simulator/simulator_def.hpp"
 
 #include "tests/core/data/gridlayout/test_gridlayout.hpp"
 #include "tests/core/models/test_external_field_fixtures.hpp"
 
-#include "gtest/gtest.h"
+#include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <numbers>
 #include <numeric>
 #include <stdexcept>
+#include <string>
 
 using namespace PHARE;
 using namespace PHARE::core;
@@ -25,9 +32,7 @@ namespace
 template<std::size_t dim>
 constexpr SimOpts mhd_opts{.dimension           = dim,
                            .interp_order        = 1,
-                           .reconstruction_type = MHDOpts::ReconstructionType::Constant,
-                           .slope_limiter_type  = MHDOpts::SlopeLimiterType::None,
-                           .riemann_solver_type = MHDOpts::RiemannSolverType::Rusanov};
+                           .mhd_ghost_width = PHARE::MHDOpts::field_ghost_width(MHDOpts::ReconstructionType::Constant)};
 
 template<std::size_t dim>
 using MHDTypes = PHARE_Types<mhd_opts<dim>>::MHD;

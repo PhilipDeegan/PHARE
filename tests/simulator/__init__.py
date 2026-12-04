@@ -261,7 +261,9 @@ class SimulatorTest(unittest.TestCase):
     def unique_diag_dir(self, sim):
         from pyphare import cpp
 
-        return f"{self._testMethodName}/{cpp.mpi_size()}/{cpp.simulator_id(sim)}"
+        # the permutation line, not the module id: it holds the run time choices too
+        line = cpp.permutation_line(sim).replace(",", "_")
+        return f"{self._testMethodName}/{cpp.mpi_size()}/{line}"
 
     def simulation(self, **kwargs):
         """

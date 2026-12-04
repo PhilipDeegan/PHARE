@@ -1,13 +1,26 @@
 #ifndef PHARE_TEST_SIMULATOR_PER_TEST_HPP
 #define PHARE_TEST_SIMULATOR_PER_TEST_HPP
 
-#include "phare_solver.hpp"
-#include "simulator/simulator_def.hpp"
-
-#include "simulator/simulator.hpp"
+#include "initializer/data_provider.hpp"
 #include "initializer/python_data_provider.hpp"
 
-#include "gtest/gtest.h"
+#include "core/models/options/mhd_options_def.hpp"
+
+#include "phare_mpi.hpp" // IWYU pragma: keep
+
+#include "amr/wrappers/hierarchy.hpp"
+#include "phare_solver.hpp"
+
+#include "simulator/simulator.hpp"
+#include "simulator/simulator_def.hpp"
+
+#include <SAMRAI/hier/VariableDatabase.h>
+
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <memory>
+#include <string>
 
 using SimOpts = PHARE::SimOpts;
 
@@ -15,25 +28,11 @@ namespace
 {
 using PHARE::has_hybrid_v;
 using PHARE::has_mhd_v;
-namespace MHDOpts = PHARE::MHDOpts;
+static_assert(has_hybrid_v<SimOpts{}> && !has_mhd_v<SimOpts{}>); // hybrid
 
-static_assert(has_hybrid_v<SimOpts{}> && !has_mhd_v<SimOpts{}>); // 3-field
-
-static_assert(has_hybrid_v<SimOpts{2, 1, 4, MHDOpts::ReconstructionType::WENOZ,
-                                   MHDOpts::SlopeLimiterType::None,
-                                   MHDOpts::RiemannSolverType::Rusanov}>); // 7-field
-static_assert(
-    has_mhd_v<SimOpts{2, 1, 4, MHDOpts::ReconstructionType::WENOZ, MHDOpts::SlopeLimiterType::None,
-                      MHDOpts::RiemannSolverType::Rusanov}>);
-
-static_assert(!has_hybrid_v<SimOpts{2, 0, 0, MHDOpts::ReconstructionType::WENOZ,
-                                    MHDOpts::SlopeLimiterType::None,
-                                    MHDOpts::RiemannSolverType::Rusanov}>); // 5-field
-static_assert(
-    has_mhd_v<SimOpts{2, 0, 0, MHDOpts::ReconstructionType::WENOZ, MHDOpts::SlopeLimiterType::None,
-                      MHDOpts::RiemannSolverType::Rusanov}>);
-
-static_assert(SimOpts{}.mhd_axes_consistent());
+// MHD ghost width 4 (dim,interp,mhd_ghost_width), see SimOpts
+static_assert(has_hybrid_v<SimOpts{2, 1, 4}> && has_mhd_v<SimOpts{2, 1, 4}>);   // coupled
+static_assert(!has_hybrid_v<SimOpts{2, 0, 4}> && has_mhd_v<SimOpts{2, 0, 4}>); // MHD
 } // namespace
 
 struct __attribute__((visibility("hidden"))) StaticIntepreter
@@ -127,33 +126,17 @@ struct SimulatorTest : public ::testing::Test
 {
 };
 
-using Simulators = testing::Types<SimulatorTestParam<SimOpts{1, 1, 2}>>;
+using Simulators = testing::Types<SimulatorTestParam<SimOpts{1, 1}>>;
 TYPED_TEST_SUITE(SimulatorTest, Simulators);
 
 
-template<std::size_t dim, std::size_t interp, std::size_t... nbRefinedParts>
-using SimulatorTestParams
-    = testing::Types<SimulatorTestParam<SimOpts{dim, interp, nbRefinedParts}>...>;
-
-// one set per dim/interp so each test binary instantiates only a few simulators
-//  to prevent OOM when compiling, all permutations of a dim in a single source file can
-//  exceed CI memory limits, see tests/diagnostic/CMakeLists.txt
+// one simulator per dim/interp: the refined particle count is chosen at run time, from the input
+//  one binary per dim/interp, see tests/diagnostic/CMakeLists.txt
 template<std::size_t dim, std::size_t interp>
-struct SimulatorPermutations;
-
-// clang-format off
-template<> struct SimulatorPermutations<1, 1> { using type = SimulatorTestParams<1, 1, 2, 3>; };
-template<> struct SimulatorPermutations<1, 2> { using type = SimulatorTestParams<1, 2, 2, 3, 4>; };
-template<> struct SimulatorPermutations<1, 3> { using type = SimulatorTestParams<1, 3, 2, 3, 4, 5>; };
-
-template<> struct SimulatorPermutations<2, 1> { using type = SimulatorTestParams<2, 1, 4, 5, 8, 9>; };
-template<> struct SimulatorPermutations<2, 2> { using type = SimulatorTestParams<2, 2, 4, 5, 8, 9, 16>; };
-template<> struct SimulatorPermutations<2, 3> { using type = SimulatorTestParams<2, 3, 4, 5, 8, 25>; };
-
-template<> struct SimulatorPermutations<3, 1> { using type = SimulatorTestParams<3, 1, 6>; };
-template<> struct SimulatorPermutations<3, 2> { using type = SimulatorTestParams<3, 2, 6>; };
-template<> struct SimulatorPermutations<3, 3> { using type = SimulatorTestParams<3, 3, 6>; };
-// clang-format on
+struct SimulatorPermutations
+{
+    using type = testing::Types<SimulatorTestParam<SimOpts{dim, interp}>>;
+};
 
 
 #endif /* PHARE_TEST_SIMULATOR_PER_TEST_H */

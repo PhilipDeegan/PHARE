@@ -1,18 +1,29 @@
-#include "phare_core.hpp"
-#include "simulator/simulator_def.hpp"
-#include "core/utilities/box/box.hpp"
+#include "core/data/grid/gridlayoutdefs.hpp"
+#include "core/models/options/mhd_options_def.hpp"
+#include "core/models/quantities/hybrid_quantities.hpp"
+#include "core/models/quantities/mhd_quantities.hpp"
 #include "core/numerics/differential_operators.hpp"
+#include "core/utilities/array.hpp"
+#include "core/utilities/box/box.hpp"
+#include "core/utilities/box/box_spans.hpp"
+#include "core/utilities/index/index.hpp"
+#include "core/utilities/meta/for_N.hpp"
+#include "core/utilities/point/point.hpp"
+#include "phare_core.hpp"
 
-#include "gtest/gtest.h"
+#include "simulator/simulator_def.hpp"
 
+#include <gtest/gtest.h>
+
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
-#include <limits>
-#include <cstddef>
 #include <cstdint>
-#include <algorithm>
+#include <cstdlib>
+#include <limits>
 #include <stdexcept>
+#include <string>
 
 namespace PHARE::core
 {
@@ -21,17 +32,11 @@ constexpr SimOpts mhdOpts(std::size_t dim, MHDOpts::ReconstructionType reconstru
 {
     return SimOpts{dim,
                    0,
-                   0,
-                   reconstruction,
-                   MHDOpts::SlopeLimiterType::None,
-                   MHDOpts::RiemannSolverType::Rusanov};
+                   MHDOpts::field_ghost_width(reconstruction)};
 }
 
 constexpr auto Constant = MHDOpts::ReconstructionType::Constant;
 constexpr auto WENOZ    = MHDOpts::ReconstructionType::WENOZ;
-
-static_assert(mhdOpts(1, Constant).mhd_axes_consistent());
-static_assert(mhdOpts(1, WENOZ).mhd_axes_consistent());
 
 
 template<std::size_t dim, std::size_t interp>

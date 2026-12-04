@@ -1,22 +1,26 @@
-#include "gmock/gmock.h"
-#include "gtest/gtest.h"
-
-#include <string>
-
-#include "core/data/grid/grid.hpp"
 #include "core/data/field/field.hpp"
+#include "core/data/grid/grid.hpp"
 #include "core/data/ndarray/ndarray_vector.hpp"
+#include "core/data/tensorfield/tensorfield.hpp"
 #include "core/data/vecfield/vecfield.hpp"
+#include "core/data/vecfield/vecfield_component.hpp"
+#include "core/models/options/mhd_options_def.hpp"
 #include "core/models/quantities/hybrid_quantities.hpp"
 #include "core/models/quantities/mhd_quantities.hpp"
-
 #include "phare_core.hpp"
+
 #include "simulator/simulator_def.hpp"
 
 #include "tests/core/data/gridlayout/test_gridlayout.hpp"
 #include "tests/core/data/vecfield/test_vecfield_fixtures_mhd.hpp"
 
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 
@@ -292,9 +296,7 @@ namespace
 constexpr PHARE::SimOpts mhd_opts{
     .dimension           = 2,
     .interp_order        = 1,
-    .reconstruction_type = PHARE::MHDOpts::ReconstructionType::Constant,
-    .slope_limiter_type  = PHARE::MHDOpts::SlopeLimiterType::None,
-    .riemann_solver_type = PHARE::MHDOpts::RiemannSolverType::Rusanov};
+    .mhd_ghost_width = PHARE::MHDOpts::field_ghost_width(PHARE::MHDOpts::ReconstructionType::Constant)};
 
 using MHDGridLayout_t = PHARE_Types<mhd_opts>::MHD::GridLayout_t;
 } // namespace
